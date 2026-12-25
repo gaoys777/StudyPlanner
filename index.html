@@ -1,0 +1,59 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自习手帐 · StudyPlanner</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f6ef;color:#183d37;font:16px/1.5 system-ui;margin: auto;max-width:610px;padding:24px 16px}
+header,form,article,section,nav,label{display:flex;align-items:center;gap:8px}header,section{justify-content:space-between}header{font-weight:bold;margin-bottom:20px}
+section{background:#16483f;color:white;border-radius:24px;padding:22px;position:relative;overflow:hidden}section:after{content:"";position:absolute;bottom:-90px;right:15%;width:170px;height:120px;background:#327763;transform:rotate(-23deg);border-radius:50%}
+h1{font-size:24px;margin:4px 0 10px}small,footer{font-size:13px}#ring{flex:none;border-radius:50%;padding:8px}#score{display:grid;place-items:center;border-radius:50%;width:78px;height:78px;background:#16483f;font-weight:bold;font-size:20px}
+input,button{font:inherit;color:inherit;min-width:0;background:white;border:0;border-radius:12px;padding:11px;cursor:pointer}input[type=text],label{flex:1;overflow-wrap:anywhere;min-width:0}input[type=checkbox]{width:23px;height:23px;flex:none;accent-color:#19715a}nav{margin:22px 0 12px}button[aria-pressed=true],form button{background:#16483f;color:white}article{background:white;border-radius:16px;margin:10px 0;padding:6px 10px}label{padding:10px 0}label:has(:checked){color:#627570;text-decoration:line-through}article button{color:#86615d}aside{background:#f5e7ce;border-radius:18px;margin:22px 0;padding:16px;display:flex;gap:8px;align-items:center}strong{font-size:22px;margin-right:auto;font-variant-numeric:tabular-nums}footer,p{color:#566c66;font-size:14px}#exam{background:#ffffff20;color-scheme:dark;padding:6px;font-size:14px;max-width:148px}#day{max-width:150px;font-size:14px}
+</style>
+<header>✳ 自习手帐 <input type=date id=day aria-label="学习日期"></header>
+<section><div><small id=left>设置中考日期</small><h1 id=head>学习计划</h1><input id=exam aria-label="中考日期" type=date></div><div id=ring><div id=score></div></div></section>
+<nav><button id=tasks>学习清单</button><button id=errors>错题复习</button></nav>
+<form><input type=text required maxlength=200 aria-label="新增内容" id=entry><button>＋ 添加</button></form>
+<main></main>
+<aside><strong id=clock>25:00</strong><button id=run>开始专注</button><button id=reset>重置</button></aside>
+<footer>记录只保存在当前浏览器。清除浏览器数据会丢失记录。</footer>
+<script>
+const $=id=>document.getElementById(id),day=$('day'),exam=$('exam'),entry=$('entry'),main=document.querySelector('main')
+function today(){let t=new Date();return new Date(+t-t.getTimezoneOffset()*60000).toISOString().slice(0,10)}
+let data={},mode='tasks'
+function warn(){document.querySelector('footer').textContent='当前环境无法保存，关闭页面会丢失记录。'}
+try{data=JSON.parse(localStorage.getItem('study.v1')||'{}')}catch{warn()}
+function save(){try{localStorage.setItem('study.v1',JSON.stringify(data))}catch{warn()}}
+day.value=today();exam.value=data.exam||''
+function rows(){return data[mode+day.value]??=[]}
+function draw(){
+ if(!day.value)day.value=today()
+ const a=rows(),n=a.filter(i=>i.done).length,task=mode==='tasks'
+ const d=(Date.parse(exam.value)-Date.parse(today()))/86400000
+ $('left').textContent=!exam.value?'设置中考日期':d>0?'距离中考 '+d+' 天':d===0?'今天中考，加油！':'考试日期已过'
+ $('head').textContent=(task?'已完成 ':'已复习 ')+n+' 项'
+ $('score').textContent=n+' / '+a.length
+ $('ring').style.background='conic-gradient(#d6ee94 '+(n/(a.length||1)*360)+'deg,#38675e 0)'
+ for(let id of ['tasks','errors'])$(id).setAttribute('aria-pressed',id===mode)
+ entry.placeholder=task?'例如，背 10 个英语单词':'题号、错因和正确思路'
+ main.replaceChildren()
+ if(!a.length){let p=document.createElement('p');p.textContent=task?'这一天还没有任务，先加一件小事吧。':'记下错因，独立重做后再打勾。';main.append(p)}
+ a.forEach((item,i)=>{
+ const row=document.createElement('article'),box=document.createElement('input'),label=document.createElement('label'),del=document.createElement('button')
+ box.type='checkbox';box.checked=item.done;box.onchange=()=>{item.done=box.checked;save();draw()}
+ label.append(box,item.text);del.textContent='删除';del.onclick=()=>{if(confirm('删除这条记录？')){a.splice(i,1);save();draw()}}
+ row.append(label,del);main.append(row)
+ })
+}
+for(let id of ['tasks','errors'])$(id).onclick=()=>{mode=id;draw()}
+day.onchange=draw;exam.onchange=()=>{data.exam=exam.value;save();draw()}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();if(entry.value.trim()){rows().push({text:entry.value.trim(),done:false});entry.value='';save();draw()}}
+let remain=1500000,end=0
+function tick(){
+ if(end)remain=Math.max(0,end-Date.now())
+ if(!remain)end=0
+ const s=Math.ceil(remain/1000)
+ $('clock').textContent=remain?[Math.floor(s/60),s%60].map(x=>String(x).padStart(2,'0')).join(':'):'休息一下'
+ $('run').textContent=end?'暂停':remain===1500000?'开始专注':remain?'继续':'再来一次'
+}
+$('run').onclick=()=>{if(end){tick();end=0}else{remain=remain||1500000;end=Date.now()+remain}tick()}
+$('reset').onclick=()=>{remain=1500000;end=0;tick()}
+setInterval(tick,500);draw()
+</script></html>
